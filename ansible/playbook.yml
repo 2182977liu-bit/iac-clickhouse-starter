@@ -1,0 +1,51 @@
+# 目标系统：Ubuntu 24.04（提供 docker-compose-v2 包）
+# 用法：ansible-playbook -i inventory.ini playbook.yml
+
+- name: 部署 iac-clickhouse-starter
+  hosts: iac_starter
+  become: true
+
+  vars:
+    app_dir: /opt/iac-starter
+
+  tasks:
+    - name: 安装 Docker
+      apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+        state: present
+        update_cache: true
+
+    - name: 创建部署目录
+      file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: 复制应用代码
+      copy:
+        src: ../app/
+        dest: "{{ app_dir }}/app"
+
+    - name: 复制 compose 配置
+      copy:
+        src: ../compose/
+        dest: "{{ app_dir }}/compose"
+
+    - name: 启动或更新服务
+      # compose 会对比配置，无变化时不会重建容器
+      command: docker compose -f compose/compose.yaml up -d --build
+      args:
+        chdir: "{{ app_dir }}"
+
+    - name: 检查容器状态
+      command: docker compose -f compose/compose.yaml ps
+      args:
+        chdir: "{{ app_dir }}"
+      register: compose_ps
+      changed_when: false
+
+    - name: 显示容器状态
+      debug:
+        var: compose_ps.stdout_lines
