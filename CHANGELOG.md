@@ -16,7 +16,11 @@
   - 校验 Ansible（`--syntax-check` + `ansible-lint` production profile）
   - 端到端冒烟：真实启动 app + ClickHouse，写 100 条事件并断言 `/stats/daily` 汇总为 100
 - `terraform/envs/dev/.terraform.lock.hcl`：锁定 AWS provider 版本（v5.100.0），保证不同机器 init 结果一致。
-- `docs/terraform-fields.md`：字段字典，逐条解释仓库里每个 `.tf` 字段的类型、必填、默认值、本项目取值与作用，附 CIDR 前缀、`cidrsubnet`、`-1` 协议等易错语义说明。
+- `docs/`：IaC 全量字段字典，共四篇 + 索引（`docs/README.md`）
+  - `docs/terraform-fields.md`：每个 `.tf` 字段的类型、必填、默认值、本项目取值与作用，含 `cidrsubnet`、`-1` 协议等易错语义
+  - `docs/compose-fields.md`：Compose 顶层/服务字段、`depends_on` 条件、`healthcheck`、`.env` 插值
+  - `docs/ansible-fields.md`：inventory、play、5 个模块字段与 ansible-lint 硬约束
+  - `docs/pipeline-fields.md`：Makefile 变量/目标约定与 GitHub Actions 字段
 
 - README：徽章、v1.0 内容清单、质量与验证、已知限制、许可证章节。
 

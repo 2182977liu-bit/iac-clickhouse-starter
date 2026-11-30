@@ -43,14 +43,24 @@ curl POST /events ──► app ──► ClickHouse: app.events
 │   ├── inventory.ini              # 服务器列表
 │   └── playbook.yml               # 装 Docker → 复制 compose/app → 启动
 ├── Makefile                       # 常用命令入口
-├── docs/
-│   └── terraform-fields.md        # 字段字典：每个 .tf 字段的类型/必填/作用
+├── docs/                          # 字段字典（IaC 全量字段解释）
+│   ├── README.md                  # 索引与覆盖范围
+│   ├── terraform-fields.md
+│   ├── compose-fields.md
+│   ├── ansible-fields.md
+│   └── pipeline-fields.md
 └── .gitignore
 ```
 
 ## 文档
 
-- [Terraform 字段字典](docs/terraform-fields.md)：把仓库里每个 `.tf` 字段（核心块、变量、输出、模块入参、7 类 AWS 资源属性、嵌套块、元参数）逐个解释，含类型、是否必填、默认值、本项目取值和作用。
+四份字段字典，覆盖仓库里所有 IaC 相关文件，每份都带「自查命令」用来验证没漏字段：
+
+- [docs/README.md](docs/README.md)：索引与覆盖范围（哪层全量覆盖、哪层不在 IaC 范畴）
+- [Terraform 字段字典](docs/terraform-fields.md)：核心块、变量/输出、模块入参、7 类 AWS 资源、嵌套块、元参数
+- [Compose 字段字典](docs/compose-fields.md)：顶层字段、服务字段、`depends_on` 条件、`healthcheck`、`.env` 插值
+- [Ansible 字段字典](docs/ansible-fields.md)：inventory、play、5 个模块字段、ansible-lint 硬约束
+- [流水线字段字典](docs/pipeline-fields.md)：Makefile 变量与目标、GitHub Actions 的 `on`/`jobs`/`steps`/`if`
 
 ## 5 分钟跑起来（只需要 Docker）
 
