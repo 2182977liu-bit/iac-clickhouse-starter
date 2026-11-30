@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # 1) 纯静态：Compose 文件能否被正确解析（不需要真的启动容器）
+  compose-config:
+    name: 校验 Compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 生成 .env
+        run: cp compose/.env.example compose/.env
+      - name: docker compose config
+        run: docker compose -f compose/compose.yaml config --quiet
+
+  # 2) Python 代码：语法 + 基础 lint
+  python-check:
+    name: 校验 app 代码
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt ruff
+      - name: 语法编译
+        run: python -m compileall -q app
+      - name: ruff
+        run: ruff check app
+
+  # 3) Terraform：格式 + 语法校验（不连云、不访问远端 state）
+  terraform-check:
+    name: 校验 Terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/envs/dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff ../../..
+      - name: terraform init（跳过 backend）
+        run: terraform init -backend=false -input=false
+      - name: terraform validate
+        run: terraform validate
+
+  # 4) Ansible：playbook 语法 + ansible-lint
+  ansible-check:
+    name: 校验 Ansible
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装 ansible 与 ansible-lint
+        run: pip install ansible-core ansible-lint
+      - name: playbook 语法检查
+        run: ansible-playbook -i ansible/inventory.ini ansible/playbook.yml --syntax-check
+      - name: ansible-lint
+        run: ansible-lint ansible/playbook.yml
+
+  # 5) 端到端：真的把 app + ClickHouse 拉起来，写入 100 条事件，校验物化视图汇总
+  smoke:
+    name: 端到端冒烟
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 生成 .env
+        run: cp compose/.env.example compose/.env
+      - name: 启动 app + ClickHouse
+        run: docker compose -f compose/compose.yaml up -d --build
+      - name: 等待两个容器 healthy
+        run: |
+          for i in $(seq 1 90); do
+            app=$(docker inspect -f '{{.State.Health.Status}}' iac-starter-app 2>/dev/null || echo none)
+            ch=$(docker inspect -f '{{.State.Health.Status}}' iac-starter-clickhouse 2>/dev/null || echo none)
+            echo "第 ${i} 次检查：app=$app clickhouse=$ch"
+            if [ "$app" = "healthy" ] && [ "$ch" = "healthy" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::容器未能进入 healthy 状态，输出日志"
+          docker compose -f compose/compose.yaml ps
+          docker compose -f compose/compose.yaml logs
+          exit 1
+      - name: 健康检查接口
+        run: curl -fsS http://localhost:8080/healthz
+      - name: 写入 100 条事件
+        run: |
+          for i in $(seq 1 100); do
+            curl -fsS -X POST http://localhost:8080/events \
+              -H 'Content-Type: application/json' \
+              -d "{\"user_id\":$((i % 10 + 1)),\"event\":\"click\",\"value\":$i}" > /dev/null
+          done
+      - name: 校验物化视图汇总
+        run: |
+          # async_insert 是异步落盘，等几秒再读，避免读到空结果
+          sleep 5
+          curl -fsS "http://localhost:8080/stats/daily?limit=30" | tee /tmp/stats.json
+          python - <<'PY'
+          import json
+          rows = json.load(open("/tmp/stats.json"))
+          total = sum(int(r["events"]) for r in rows)
+          assert total == 100, f"期望 100 条，实际 {total} 条"
+          print(f"OK：物化视图汇总到 {total} 条事件")
+          PY
+      - name: 失败时输出日志
+        if: failure()
+        run: docker compose -f compose/compose.yaml logs --tail 200
+      - name: 清理
+        if: always()
+        run: docker compose -f compose/compose.yaml down -v

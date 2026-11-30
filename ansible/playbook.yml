@@ -9,43 +9,52 @@
     app_dir: /opt/iac-starter
 
   tasks:
-    - name: 安装 Docker
-      apt:
+    - name: 安装 Docker 与 Compose 插件
+      ansible.builtin.apt:
         name:
           - docker.io
           - docker-compose-v2
         state: present
         update_cache: true
+        cache_valid_time: 3600
 
     - name: 创建部署目录
-      file:
+      ansible.builtin.file:
         path: "{{ app_dir }}"
         state: directory
         mode: "0755"
 
     - name: 复制应用代码
-      copy:
+      ansible.builtin.copy:
         src: ../app/
         dest: "{{ app_dir }}/app"
+        mode: "0644"
+        directory_mode: "0755"
 
     - name: 复制 compose 配置
-      copy:
+      ansible.builtin.copy:
         src: ../compose/
         dest: "{{ app_dir }}/compose"
+        mode: "0644"
+        directory_mode: "0755"
 
     - name: 启动或更新服务
-      # compose 会对比配置，无变化时不会重建容器
-      command: docker compose -f compose/compose.yaml up -d --build
+      # 只有真正拉起/重建了容器才算 changed，重复执行保持幂等
+      ansible.builtin.command: docker compose -f compose/compose.yaml up -d --build
       args:
         chdir: "{{ app_dir }}"
+      register: compose_up
+      changed_when: >-
+        'Started' in compose_up.stderr or 'Recreated' in compose_up.stderr
+        or 'Built' in compose_up.stderr
 
     - name: 检查容器状态
-      command: docker compose -f compose/compose.yaml ps
+      ansible.builtin.command: docker compose -f compose/compose.yaml ps
       args:
         chdir: "{{ app_dir }}"
       register: compose_ps
       changed_when: false
 
     - name: 显示容器状态
-      debug:
+      ansible.builtin.debug:
         var: compose_ps.stdout_lines

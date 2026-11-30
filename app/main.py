@@ -3,7 +3,7 @@
 import os
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import clickhouse_connect
 from fastapi import FastAPI
@@ -30,7 +30,7 @@ def connect(retries: int = 30, delay: float = 2.0):
             )
             client.ping()
             return client
-        except Exception as exc:  # 连接失败就等一会儿再试
+        except Exception as exc:  # noqa: BLE001 —— 连接阶段任何异常都应重试
             last_error = exc
             time.sleep(delay)
     raise RuntimeError(f"无法连接 ClickHouse {CH_HOST}:{CH_PORT}") from last_error
@@ -58,7 +58,7 @@ def healthz():
 
 @app.post("/events", status_code=202)
 def create_event(body: EventIn):
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
     # 生产上应攒批写入；这里开启 async_insert，由服务端合并后再落盘
     app.state.ch.insert(
         "events",

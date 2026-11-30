@@ -1,5 +1,10 @@
 # IaC + ClickHouse 入门项目
 
+[![CI](https://github.com/2182977liu-bit/iac-clickhouse-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/2182977liu-bit/iac-clickhouse-starter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![ClickHouse](https://img.shields.io/badge/ClickHouse-24.8-ffcc01.svg)](https://clickhouse.com)
+
 一个最小的“微服务 + ClickHouse”示例，用三种 IaC 工具分层管理：
 
 | 层 | 目录 | 工具 | 管什么 |
@@ -63,6 +68,13 @@ make clean    # 停止并删除数据
 
 服务地址：app 在 `http://localhost:8080`，ClickHouse HTTP 在 `8123`（学习用才暴露，生产不要对公网开）。
 
+## v1.0 包含什么
+
+- **三层 IaC**：Compose 管“应用怎么跑”、Terraform 管“云上造资源”、Ansible 管“机器内部装什么”，各自目录独立、互不耦合。
+- **一条能跑的链路**：`POST /events` 写入 ClickHouse，物化视图按天预聚合，`GET /stats/daily` 读汇总。
+- **5 个 CI job**：四个静态校验 + 一个真正拉起容器的端到端冒烟，见下文「质量与验证」。
+- **MIT 许可证**：可自由 fork、修改、商用，保留版权声明即可。
+
 ## 每一层怎么用
 
 ### 1. Docker Compose（先学这个）
@@ -121,3 +133,28 @@ ansible-playbook →  装好环境并启动服务
 - `compose/` 和 `app/` 是为了在本机直接跑通而写的。
 - `terraform/` 和 `ansible/` 是结构模板，示例云为 AWS、目标系统为 Ubuntu 24.04，使用前按你的云和系统调整。
 - 生产环境注意事项：ClickHouse 端口不对公网开放、密码放密钥管理、`.env` 与 `*.tfstate` 不进 Git。
+
+## 质量与验证
+
+每次 push 到 `main` 或提 PR 都会跑 `.github/workflows/ci.yml`，共 5 个 job：
+
+| Job | 验证什么 |
+|---|---|
+| 校验 Compose | `docker compose config` 能解析，变量缺失会在这里暴露 |
+| 校验 app 代码 | `compileall` 语法 + `ruff` 静态检查 |
+| 校验 Terraform | `fmt -check` 格式 + `init -backend=false` + `validate` 语法 |
+| 校验 Ansible | `--syntax-check` + `ansible-lint`（production profile） |
+| 端到端冒烟 | 真的 `docker compose up`：等两个容器 healthy → 打 `/healthz` → 写 100 条事件 → 断言 `/stats/daily` 汇总为 100 |
+
+端到端冒烟等于把下面这段“5 分钟跑起来”在 CI 里完整执行了一遍，所以 1.0 的“能跑”是每次提交都被验证的，而不是一次性手测。
+
+### 已知限制
+
+- `terraform/` 与 `ansible/` 只做过静态校验，还没有在真实云账号上 `apply` 过；CI 不联网造资源。
+- 只有 `dev` 一个环境，`prod` 环境与远端 state（S3）留作练习。
+- 单机 ClickHouse、无副本无备份，定位是教学示例，不要直接用于生产。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 qingsong
+
