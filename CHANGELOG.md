@@ -16,6 +16,8 @@
   - 校验 Ansible（`--syntax-check` + `ansible-lint` production profile）
   - 端到端冒烟：真实启动 app + ClickHouse，写 100 条事件并断言 `/stats/daily` 汇总为 100
 - `terraform/envs/dev/.terraform.lock.hcl`：锁定 AWS provider 版本（v5.100.0），保证不同机器 init 结果一致。
+- `docs/terraform-fields.md`：字段字典，逐条解释仓库里每个 `.tf` 字段的类型、必填、默认值、本项目取值与作用，附 CIDR 前缀、`cidrsubnet`、`-1` 协议等易错语义说明。
+
 - README：徽章、v1.0 内容清单、质量与验证、已知限制、许可证章节。
 
 ### 修复

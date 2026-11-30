@@ -43,8 +43,14 @@ curl POST /events ──► app ──► ClickHouse: app.events
 │   ├── inventory.ini              # 服务器列表
 │   └── playbook.yml               # 装 Docker → 复制 compose/app → 启动
 ├── Makefile                       # 常用命令入口
+├── docs/
+│   └── terraform-fields.md        # 字段字典：每个 .tf 字段的类型/必填/作用
 └── .gitignore
 ```
+
+## 文档
+
+- [Terraform 字段字典](docs/terraform-fields.md)：把仓库里每个 `.tf` 字段（核心块、变量、输出、模块入参、7 类 AWS 资源属性、嵌套块、元参数）逐个解释，含类型、是否必填、默认值、本项目取值和作用。
 
 ## 5 分钟跑起来（只需要 Docker）
 
