@@ -21,6 +21,8 @@
 ### 修复
 
 - ClickHouse 健康检查从 `wget --spider` 改为 `clickhouse-client --query "SELECT 1"`。官方镜像不保证预装 wget，一旦缺失容器会长期 unhealthy，`app` 因 `service_healthy` 依赖永远起不来。
+- 默认账号从 `default` 改为专用账号 `app`。官方镜像在 `CLICKHOUSE_USER=default` 且密码为空时会禁用 default 的远程访问，app 会以 `Code: 516 Authentication failed` 崩溃退出；同时 compose 改用 `${CH_USER:?...}` 强制要求 `.env`，缺变量时给出可执行的提示而不是连不上库。
+
 
 ### 改进
 

@@ -84,7 +84,14 @@ make clean    # 停止并删除数据
 - app 通过服务名访问数据库：`http://clickhouse:8123`，走容器内网。
 - ClickHouse 的 `init.sql` 挂在 `/docker-entrypoint-initdb.d/`，**只在数据目录为空的首次启动执行**。
 - app 用 `depends_on: condition: service_healthy` 等 ClickHouse 真正可用才启动。
-- 密码走 `.env`，不写进 compose 文件。
+- ClickHouse 健康检查用镜像自带的 `clickhouse-client --query "SELECT 1"`，不赌镜像里有没有 `wget`。
+- 账号密码走 `.env`（`make init` 从 `.env.example` 生成），不写进 compose 文件；compose 用 `${CH_USER:?}` 语法，缺变量会直接报错并提示先 `make init`。
+
+<aside>
+⚠️ 不要用 `default` 用户。官方镜像在 `CLICKHOUSE_USER=default` 且密码为空时，entrypoint 会打印
+`disabling network access for user 'default'`，容器内 localhost 自测是通的，但 app 容器跨网络连接会拿到
+`Code: 516. Authentication failed`。`.env.example` 默认给的是专用账号 `app`，照着用就不会踩这个坑。
+</aside>
 
 ### 2. Terraform（管云资源）
 

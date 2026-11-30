@@ -10,8 +10,8 @@ services:
       CH_HOST: clickhouse
       CH_PORT: "8123"
       CH_DB: app
-      CH_USER: ${CH_USER:-default}
-      CH_PASSWORD: ${CH_PASSWORD:-}
+      CH_USER: ${CH_USER:?compose/.env 缺少 CH_USER，请先执行 make init}
+      CH_PASSWORD: ${CH_PASSWORD:?compose/.env 缺少 CH_PASSWORD，请先执行 make init}
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -29,8 +29,8 @@ services:
       - "8123:8123"   # HTTP 接口，仅本机学习用；生产不要对公网开放
     environment:
       CLICKHOUSE_DB: app
-      CLICKHOUSE_USER: ${CH_USER:-default}
-      CLICKHOUSE_PASSWORD: ${CH_PASSWORD:-}
+      CLICKHOUSE_USER: ${CH_USER:?compose/.env 缺少 CH_USER，请先执行 make init}
+      CLICKHOUSE_PASSWORD: ${CH_PASSWORD:?compose/.env 缺少 CH_PASSWORD，请先执行 make init}
     volumes:
       - ch_data:/var/lib/clickhouse
       - ./clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
